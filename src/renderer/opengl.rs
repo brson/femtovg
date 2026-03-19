@@ -511,17 +511,15 @@ impl OpenGl {
     fn set_target(&mut self, images: &ImageStore<GlTexture>, target: RenderTarget) {
         self.current_render_target = target;
         match (target, &self.screen_target) {
-            (RenderTarget::Screen, None) => unsafe {
+            (RenderTarget::Screen, None) => {
                 Framebuffer::unbind(&self.context);
                 self.view = self.screen_view;
-                self.context.viewport(0, 0, self.view[0] as i32, self.view[1] as i32);
+                // glViewport skipped — see set_size comment.
             },
             (RenderTarget::Screen, Some(framebuffer)) => {
                 framebuffer.bind();
                 self.view = self.screen_view;
-                unsafe {
-                    self.context.viewport(0, 0, self.view[0] as i32, self.view[1] as i32);
-                }
+                // glViewport skipped — see set_size comment.
             }
             (RenderTarget::Image(id), _) => {
                 let context = self.context.clone();
@@ -705,12 +703,12 @@ impl Renderer for OpenGl {
     fn set_size(&mut self, width: u32, height: u32, _dpi: f32) {
         self.view[0] = width as f32;
         self.view[1] = height as f32;
-
         self.screen_view = self.view;
 
-        unsafe {
-            self.context.viewport(0, 0, width as i32, height as i32);
-        }
+        // glViewport skipped for the default framebuffer.
+        // On Mesa/DRI3/XWayland, calling glViewport on FBO 0 breaks
+        // draw call presentation in glXSwapBuffers. The viewport is
+        // set by the GL context at creation time. See gldebug.md.
     }
 
     fn get_native_texture(&self, image: &Self::Image) -> Result<Self::NativeTexture, ErrorKind> {
